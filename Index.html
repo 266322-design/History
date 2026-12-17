@@ -1,795 +1,340 @@
-```html
 <!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>국중박 3D 미스터리: 한국사 탐정 파일</title>
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Three.js CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@600;700&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --bg-deep: #0b1120;
-      --gold: #d9a05b;
-    }
-    * { box-sizing: border-box; }
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800&display=swap');
     body {
-      margin: 0;
       font-family: 'Noto Sans KR', sans-serif;
-      background-color: var(--bg-deep);
-      color: #f1f5f9;
-      overflow-x: hidden;
-      min-height: 100vh;
+      margin: 0;
+      overflow: hidden;
+      background-color: #0b1120;
+      color: #f8fafc;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
     }
-    .font-serif-kr { font-family: 'Noto Serif KR', serif; }
-    .glass-panel {
-      background: rgba(15, 23, 42, 0.86);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(217, 160, 91, 0.28);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-    }
-    .gold-btn {
-      background: linear-gradient(135deg, #e0a961 0%, #b57c3a 100%);
-      color: #0b1120;
-      font-weight: 800;
-      transition: all 0.2s ease;
-    }
-    .gold-btn:hover:not(:disabled) {
-      filter: brightness(1.08);
-      transform: translateY(-1px);
-      box-shadow: 0 8px 22px rgba(217, 160, 91, 0.35);
-    }
-    .gold-btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-    #three-canvas-container {
+    #canvas-container {
       position: fixed;
       inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 1;
-      background: #0b1120;
+      z-index: 0;
     }
-    #three-canvas-container canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      outline: none;
+    .glass {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(245, 158, 11, 0.35);
     }
-    .fade-in {
-      animation: fadeIn 0.25s ease-out;
+    .pad-btn {
+      background: rgba(15, 23, 42, 0.8);
+      border: 2px solid rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      border-radius: 14px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.08s, background 0.08s;
+      touch-action: none;
     }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
+    .pad-btn:active, .pad-btn.active {
+      transform: scale(0.92);
+      background: rgba(245, 158, 11, 0.45);
+      color: #ffffff;
     }
-    /* 1st person magnifying reticle */
-    .fp-reticle {
-      width: 84px;
-      height: 84px;
-      border-radius: 9999px;
-      border: 3px solid rgba(217, 160, 91, 0.65);
-      box-shadow: 0 0 25px rgba(217, 160, 91, 0.25), inset 0 0 18px rgba(243, 201, 139, 0.15);
+    #fpv-vignette {
+      position: fixed;
+      inset: 0;
       pointer-events: none;
+      z-index: 5;
+      box-shadow: inset 0 0 110px rgba(0,0,0,0.65);
+    }
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+      border: 2px solid rgba(251, 191, 36, 0.8);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 6;
+    }
+    #crosshair::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 4px;
+      height: 4px;
+      background: #fbbf24;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100">
+<body>
 
-  <!-- ================= TOP NAVIGATION BAR ================= -->
-  <header id="top-bar" class="hidden fixed top-0 left-0 right-0 z-40 border-b border-amber-500/20 bg-slate-950/85 backdrop-blur-md">
-    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
-      <button onclick="goToLobby()" class="flex items-center gap-2 text-left group">
-        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400">
-          <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <circle cx="11" cy="11" r="7"></circle>
-            <path d="M21 21l-4.35-4.35"></path>
-          </svg>
-        </div>
-        <div>
-          <div class="font-serif-kr font-bold text-amber-200 text-xs sm:text-base leading-tight group-hover:text-amber-300">국중박 3D 미스터리</div>
-          <div class="text-[10px] sm:text-[11px] text-slate-400">한국사 탐정 파일</div>
-        </div>
-      </button>
+  <!-- 3D 캔버스 -->
+  <div id="canvas-container"></div>
 
-      <div class="flex items-center gap-2">
-        <div class="px-2.5 sm:px-3 py-1 rounded-full bg-slate-900/90 border border-slate-700 flex items-center gap-1.5 text-xs sm:text-sm">
-          <span>🕵️</span>
-          <span id="nav-player-name" class="font-bold text-slate-100 max-w-[90px] sm:max-w-[140px] truncate">탐정</span>
-        </div>
-        <div class="px-2.5 sm:px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/35 flex items-center gap-1 text-xs sm:text-sm">
-          <span>🏆</span>
-          <span class="hidden sm:inline text-amber-200 font-medium">승리</span>
-          <span id="nav-win-count" class="font-bold text-amber-300">0</span>
-        </div>
-      </div>
+  <!-- 1인칭 조준점 & 비네팅 -->
+  <div id="fpv-vignette" class="hidden"></div>
+  <div id="crosshair" class="hidden"></div>
+
+  <!-- 상단 상태 바 -->
+  <header id="top-bar" class="fixed top-0 left-0 right-0 z-20 flex items-center justify-between px-4 py-2.5 glass hidden">
+    <div class="flex items-center gap-3">
+      <span class="text-amber-400 font-extrabold text-sm sm:text-base">🕵️ <span id="ui-player-name">탐정</span></span>
+      <span class="text-xs sm:text-sm bg-amber-500/20 text-amber-300 px-2.5 py-0.5 rounded-full border border-amber-400/40">
+        🏆 승리 <b id="ui-wins">0</b>
+      </span>
+      <span id="ui-hall-badge" class="hidden text-xs sm:text-sm bg-slate-700/80 text-slate-200 px-2.5 py-0.5 rounded-full"></span>
+    </div>
+    <div id="game-hud-stats" class="hidden flex items-center gap-3 text-xs sm:text-sm font-bold">
+      <span class="text-emerald-400">점수 <span id="ui-score">0</span></span>
+      <span class="text-sky-300">남은시간 <span id="ui-timer">90</span>s</span>
+      <span class="text-amber-300">유물 <span id="ui-progress">0/4</span></span>
+      <button onclick="exitToLobby()" class="bg-rose-600/80 hover:bg-rose-500 text-white px-2.5 py-1 rounded-lg text-xs">나가기</button>
     </div>
   </header>
 
-  <!-- ================= SCREEN 0: ENTRY ================= -->
-  <section id="screen-entry" class="min-h-screen flex items-center justify-center p-4 relative z-20" style="background: radial-gradient(circle at 50% 10%, rgba(217,160,91,0.18), transparent 55%), #0b1120;">
-    <div class="glass-panel rounded-3xl p-7 sm:p-10 max-w-lg w-full text-center fade-in">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold mb-4">
-        국립중앙박물관 3D 한국사 탐험 게임
-      </div>
-      <h1 class="font-serif-kr text-3xl sm:text-4xl font-bold text-amber-100 mb-3">국중박 3D 미스터리</h1>
-      <p class="text-slate-300 text-sm sm:text-base mb-7 leading-relaxed">
-        선사관부터 근대관까지 6개의 3D 전시실을 직접 걸어 다니며<br/>
-        <span class="text-amber-300">1인칭 돋보기 시점</span>과 <span class="text-amber-300">3인칭 탐정 시점</span>으로 유물을 조사하세요!
-      </p>
-
-      <!-- Detective SVG Emblem -->
-      <div class="w-24 h-24 mx-auto mb-6 rounded-2xl bg-slate-900/90 border border-amber-500/35 flex items-center justify-center shadow-inner">
-        <svg viewBox="0 0 100 100" class="w-20 h-20">
-          <ellipse cx="50" cy="34" rx="34" ry="8" fill="#5c3d2e"/>
-          <path d="M26 34 L34 15 Q50 11 66 15 L74 34 Z" fill="#6f4e37"/>
-          <rect x="29" y="29" width="42" height="5" fill="#d9a05b" rx="2"/>
-          <circle cx="50" cy="52" r="19" fill="#f3d5b5"/>
-          <circle cx="43" cy="51" r="2.6" fill="#1e293b"/>
-          <circle cx="57" cy="51" r="2.6" fill="#1e293b"/>
-          <path d="M45 59 Q50 63 55 59" stroke="#9a6b4f" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-          <path d="M22 92 Q25 68 50 68 Q75 68 78 92 Z" fill="#b08968"/>
-          <path d="M36 68 L50 84 L64 68" fill="#e6ccb2"/>
-          <circle cx="72" cy="70" r="10" fill="#bae6fd" fill-opacity="0.45" stroke="#d9a05b" stroke-width="3"/>
-          <line x1="79" y1="77" x2="87" y2="85" stroke="#5c3d2e" stroke-width="4" stroke-linecap="round"/>
-        </svg>
-      </div>
-
-      <form id="entry-form" class="space-y-4">
-        <div class="text-left">
-          <label for="player-name-input" class="block text-xs font-semibold text-amber-200 mb-1.5 ml-1">탐정 닉네임</label>
-          <input id="player-name-input" type="text" required maxlength="12" placeholder="예: 명탐정세종, 다산정약용" class="w-full px-4 py-3.5 rounded-2xl bg-slate-900/90 border border-slate-700 focus:border-amber-400 outline-none text-slate-100 placeholder-slate-500" />
-        </div>
-        <button type="submit" class="gold-btn w-full py-3.5 rounded-2xl text-base shadow-lg">박물관 로비 입장하기 →</button>
-      </form>
-    </div>
-  </section>
-
-  <!-- ================= SCREEN 1: MAIN LOBBY ================= -->
-  <section id="screen-lobby" class="hidden min-h-screen pt-24 pb-10 px-4 max-w-6xl mx-auto flex flex-col justify-center relative z-20 fade-in">
-    <div class="text-center max-w-2xl mx-auto mb-8">
-      <span class="text-xs font-bold tracking-widest text-amber-400 uppercase">National Museum of Korea · 3D</span>
-      <h2 class="font-serif-kr text-2xl sm:text-4xl font-bold text-amber-100 mt-1">수사 모드를 선택하세요</h2>
-      <p class="text-slate-400 text-sm sm:text-base mt-2">혼자서 6개 전시관 최고 기록에 도전하거나, 대결 방을 만들어 승부를 겨루세요.</p>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto w-full">
-      <button onclick="openSoloHalls()" class="glass-panel rounded-3xl p-7 text-left hover:border-amber-400/70 transition group flex flex-col justify-between min-h-[240px]">
-        <div>
-          <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-3xl mb-4 group-hover:scale-105 transition">🏛️</div>
-          <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-xs font-bold mb-2">SOLO 3D MODE</span>
-          <h3 class="font-serif-kr text-2xl font-bold text-slate-100 group-hover:text-amber-200">개인 기록 모드</h3>
-          <p class="text-slate-400 text-sm mt-2 leading-relaxed">
-            <strong class="text-slate-200">선사·삼국·남북국·고려·조선·근대관</strong> 6개 3D 전시실을 걸어 다니며 유물을 조사하고 관별 최고 기록을 세우세요.
-          </p>
-        </div>
-        <div class="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-xs sm:text-sm">
-          <span class="text-slate-400">6개 전시관 최고 기록 저장</span>
-          <span class="text-amber-300 font-bold group-hover:translate-x-1 transition">전시관 선택 →</span>
-        </div>
-      </button>
-
-      <button onclick="openBattleLobby()" class="glass-panel rounded-3xl p-7 text-left hover:border-amber-400/70 transition group flex flex-col justify-between min-h-[240px]">
-        <div>
-          <div class="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-400/35 flex items-center justify-center text-3xl mb-4 group-hover:scale-105 transition">⚔️</div>
-          <span class="inline-block px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 text-xs font-bold mb-2">BATTLE ROOM</span>
-          <h3 class="font-serif-kr text-2xl font-bold text-slate-100 group-hover:text-amber-200">대결 모드 (방 형식)</h3>
-          <p class="text-slate-400 text-sm mt-2 leading-relaxed">
-            원하는 전시관의 방에 입장하거나 새 방을 생성하세요. <strong class="text-slate-200">2인 이상</strong> 모이면 시작하며 우승 시 <strong class="text-amber-300">승리 횟수 +1</strong>이 누적됩니다.
-          </p>
-        </div>
-        <div class="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-xs sm:text-sm">
-          <span class="text-slate-400">열린 대기방 <b id="lobby-room-count" class="text-sky-300">0</b>개</span>
-          <span class="text-amber-300 font-bold group-hover:translate-x-1 transition">방 목록 보기 →</span>
-        </div>
+  <!-- 1. 입장 화면 (닉네임 입력) -->
+  <section id="screen-login" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/85">
+    <div class="glass rounded-2xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl">
+      <div class="text-5xl mb-3">🏛️</div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-amber-400 mb-2">국중박 3D 한국사 탐정</h1>
+      <p class="text-slate-300 text-sm mb-6">선사관부터 근대관까지 3D 전시실을 걸어 다니며<br>사라진 유물의 비밀을 풀어보세요!</p>
+      <input id="input-nickname" type="text" maxlength="10" placeholder="탐정 이름을 입력하세요"
+        class="w-full px-4 py-3 rounded-xl bg-slate-800 border border-amber-500/40 text-white text-center text-lg focus:outline-none focus:border-amber-400 mb-4" />
+      <button onclick="enterGame()"
+        class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-lg transition">
+        박물관 입장하기
       </button>
     </div>
   </section>
 
-  <!-- ================= SCREEN 2: SOLO HALL SELECTION (6 HALLS) ================= -->
-  <section id="screen-solo-halls" class="hidden min-h-screen pt-24 pb-12 px-4 max-w-6xl mx-auto relative z-20 fade-in">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-      <button onclick="goToLobby()" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-amber-200 text-sm">← 로비로</button>
-      <div class="text-sm font-bold text-amber-300">개인 기록 모드 · 6개 3D 전시관 선택</div>
-    </div>
-
-    <div id="solo-halls-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-      <!-- Rendered by JS -->
-    </div>
-  </section>
-
-  <!-- ================= SCREEN 3: BATTLE ROOM LIST ================= -->
-  <section id="screen-battle-lobby" class="hidden min-h-screen pt-24 pb-12 px-4 max-w-6xl mx-auto relative z-20 fade-in space-y-5">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <button onclick="goToLobby()" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-amber-200 text-sm">← 로비로</button>
-      <button onclick="toggleCreateRoomModal(true)" class="gold-btn px-4 py-2 rounded-xl text-sm">+ 새 방 만들기</button>
-    </div>
-
-    <div id="room-filter-bar" class="flex flex-wrap items-center gap-2">
-      <!-- Rendered by JS -->
-    </div>
-
-    <div id="room-list-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      <!-- Rendered by JS -->
-    </div>
-  </section>
-
-  <!-- ================= SCREEN 4: ROOM WAITING ================= -->
-  <section id="screen-room-waiting" class="hidden min-h-screen pt-24 pb-12 px-4 max-w-2xl mx-auto relative z-20 fade-in">
-    <div class="glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <span id="waiting-room-hall-badge" class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold mb-2">선사관</span>
-          <h3 id="waiting-room-title" class="font-serif-kr text-2xl font-bold text-slate-100">방 제목</h3>
-          <p class="text-xs text-slate-400 mt-1">2인 이상 모이면 3D 대결을 시작할 수 있습니다.</p>
+  <!-- 2. 메인 로비 (모드 선택 & 전시관 선택) -->
+  <section id="screen-lobby" class="fixed inset-0 z-25 pt-16 pb-6 px-4 overflow-y-auto bg-slate-950/80 hidden">
+    <div class="max-w-4xl mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div class="flex gap-2">
+          <button id="tab-solo" onclick="switchMode('solo')" class="px-5 py-2.5 rounded-xl font-bold bg-amber-500 text-slate-950">
+            🎯 개인 기록 모드
+          </button>
+          <button id="tab-battle" onclick="switchMode('battle')" class="px-5 py-2.5 rounded-xl font-bold bg-slate-800 text-slate-300 border border-slate-600">
+            ⚔️ 대결 모드 (방 만들기)
+          </button>
         </div>
-        <button onclick="leaveRoom()" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-rose-300 text-xs sm:text-sm">방 나가기</button>
       </div>
 
-      <div>
-        <div class="flex items-center justify-between mb-3">
-          <h4 class="text-sm font-semibold text-amber-200">참여 중인 탐정 멤버</h4>
-          <span id="waiting-member-count" class="text-xs text-slate-300 font-semibold">1 / 4명</span>
-        </div>
-        <div id="waiting-members-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      <!-- 개인 기록 모드 -->
+      <div id="panel-solo">
+        <p class="text-slate-300 text-sm mb-4">전시관을 선택해 유물을 조사하고 최고 기록을 세워보세요! (관마다 최고 기록 저장)</p>
+        <div id="hall-cards" class="grid grid-cols-2 sm:grid-cols-3 gap-4"></div>
       </div>
 
-      <div class="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-800">
-        <button id="btn-invite-ai" onclick="inviteAiMember()" class="flex-1 py-3 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-semibold text-sm">
-          🤖 AI 탐정 친구 초대 (+1명)
-        </button>
-        <button id="btn-start-battle" onclick="startBattleFromRoom()" disabled class="gold-btn flex-1 py-3 px-4 rounded-2xl text-sm">
-          게임 시작 (2인 이상)
-        </button>
+      <!-- 대결 모드 -->
+      <div id="panel-battle" class="hidden">
+        <div class="glass rounded-2xl p-4 mb-5 flex flex-wrap items-end gap-3">
+          <div class="flex-1 min-w-[160px]">
+            <label class="block text-xs text-slate-300 mb-1">방 제목</label>
+            <input id="new-room-title" type="text" placeholder="예: 조선시대 찐고수 구함"
+              class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white text-sm" />
+          </div>
+          <div class="w-36">
+            <label class="block text-xs text-slate-300 mb-1">전시관 선택</label>
+            <select id="new-room-hall" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white text-sm"></select>
+          </div>
+          <button onclick="createRoom()" class="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm">
+            + 방 만들기
+          </button>
+        </div>
+        <div id="room-list" class="grid sm:grid-cols-2 gap-4"></div>
       </div>
     </div>
   </section>
 
-  <!-- ================= SCREEN 5: 3D MUSEUM GAMEPLAY ================= -->
-  <section id="screen-game" class="hidden fixed inset-0 z-30">
-    <!-- Three.js Canvas -->
-    <div id="three-canvas-container"></div>
-
-    <!-- Top Game HUD -->
-    <div class="fixed top-3 left-3 right-3 z-40 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-      <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5 pointer-events-auto">
-        <button onclick="confirmExitGame()" class="text-xs text-slate-300 hover:text-amber-200 font-semibold pr-2 border-r border-slate-700">나가기</button>
-        <span id="hud-hall-badge" class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold">선사관</span>
-        <span id="hud-progress" class="text-xs sm:text-sm font-bold text-slate-100">조사 0 / 4</span>
+  <!-- 3. 대결 대기방 -->
+  <section id="screen-room" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/90 hidden">
+    <div class="glass rounded-2xl p-6 max-w-md w-full">
+      <div class="flex justify-between items-center mb-3">
+        <span id="room-hall-badge" class="text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 font-bold"></span>
+        <button onclick="leaveRoom()" class="text-slate-400 hover:text-white text-sm">← 나가기</button>
       </div>
-
-      <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
-        <div class="flex items-center gap-1 text-xs sm:text-sm font-mono font-bold text-amber-200">
-          <span>⏱️</span><span id="hud-timer">120초</span>
-        </div>
-        <div class="text-xs sm:text-sm font-bold text-amber-300">
-          점수 <span id="hud-score">0</span>
-        </div>
-        <button onclick="toggleViewMode()" class="px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center gap-1">
-          <span id="view-icon">🔍</span>
-          <span id="view-label">3인칭 (V)</span>
+      <h2 id="room-title" class="text-2xl font-extrabold text-white mb-4"></h2>
+      <div class="bg-slate-900/80 rounded-xl p-4 mb-4 border border-slate-700">
+        <div class="text-xs text-slate-400 mb-2">참가 멤버 (<span id="room-count">0</span>명 / 2인 이상 시작)</div>
+        <ul id="room-members" class="space-y-1.5 text-sm font-bold text-amber-200"></ul>
+      </div>
+      <div class="flex gap-2 mb-3">
+        <button onclick="addAiPlayer()" class="flex-1 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-sm font-bold">
+          🤖 AI 탐정 초대 (+1)
         </button>
       </div>
-    </div>
-
-    <!-- Battle Live Leaderboard -->
-    <div id="battle-live-bar" class="hidden fixed top-16 left-3 z-40 glass-panel rounded-xl px-3 py-2 flex flex-wrap items-center gap-2 text-[11px] pointer-events-none">
-      <span class="text-amber-300 font-bold">순위:</span>
-      <div id="battle-live-scores" class="flex flex-wrap gap-1.5"></div>
-    </div>
-
-    <!-- 1st Person Magnifier Crosshair -->
-    <div id="fp-hud" class="hidden fixed inset-0 z-30 flex items-center justify-center pointer-events-none">
-      <div class="fp-reticle relative">
-        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-amber-300"></div>
-      </div>
-      <div class="fixed bottom-24 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-slate-950/70 border border-amber-500/30 text-[11px] text-amber-200">
-        1인칭 돋보기 시점 · 유물을 향해 다가가 E 키로 조사하세요
-      </div>
-    </div>
-
-    <!-- Nearby Artifact Prompt -->
-    <div id="interact-prompt" class="hidden fixed bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 z-40 fade-in">
-      <button onclick="openNearestQuiz()" class="gold-btn px-5 py-3 rounded-2xl shadow-2xl text-sm flex items-center gap-2">
-        <span>🔍</span>
-        <span id="interact-prompt-text">유물 조사하기 [E]</span>
+      <button id="btn-start-battle" onclick="startBattleGame()" disabled
+        class="w-full py-3 rounded-xl bg-emerald-500 disabled:bg-slate-600 disabled:text-slate-400 text-slate-950 font-extrabold text-lg">
+        게임 시작 (2인 이상 필요)
       </button>
     </div>
-
-    <!-- Desktop Controls Hint -->
-    <div class="hidden sm:flex fixed top-16 right-3 z-40 glass-panel rounded-xl px-3 py-1.5 text-[11px] text-slate-300 gap-3 pointer-events-none">
-      <span><b class="text-amber-300">화면 버튼 / WASD</b> 이동</span>
-      <span><b class="text-amber-300">회전 버튼 / 드래그</b> 시점</span>
-      <span><b class="text-amber-300">조사 버튼 / E</b> 조사</span>
-      <span><b class="text-amber-300">V</b> 1·3인칭</span>
-    </div>
-
-    <!-- Always-Visible On-Screen D-Pad (Left Bottom - Works on Desktop & Mobile) -->
-    <div class="fixed bottom-4 left-4 z-40 select-none">
-      <div class="glass-panel rounded-2xl p-2 grid grid-cols-3 gap-1.5 w-36 h-36 sm:w-40 sm:h-40">
-        <div></div>
-        <button id="btn-move-f" type="button"
-          onmousedown="setTouchMove('f', true)" onmouseup="setTouchMove('f', false)" onmouseleave="setTouchMove('f', false)"
-          ontouchstart="event.preventDefault(); setTouchMove('f', true)" ontouchend="setTouchMove('f', false)" ontouchcancel="setTouchMove('f', false)"
-          class="rounded-xl bg-slate-800/90 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold text-lg sm:text-xl active:bg-amber-500 active:text-slate-950 transition flex items-center justify-center shadow">▲</button>
-        <div></div>
-        <button id="btn-move-l" type="button"
-          onmousedown="setTouchMove('l', true)" onmouseup="setTouchMove('l', false)" onmouseleave="setTouchMove('l', false)"
-          ontouchstart="event.preventDefault(); setTouchMove('l', true)" ontouchend="setTouchMove('l', false)" ontouchcancel="setTouchMove('l', false)"
-          class="rounded-xl bg-slate-800/90 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold text-lg sm:text-xl active:bg-amber-500 active:text-slate-950 transition flex items-center justify-center shadow">◀</button>
-        <div class="rounded-xl bg-slate-950/60 border border-slate-700/60 flex items-center justify-center text-[10px] text-slate-400 font-bold">이동</div>
-        <button id="btn-move-r" type="button"
-          onmousedown="setTouchMove('r', true)" onmouseup="setTouchMove('r', false)" onmouseleave="setTouchMove('r', false)"
-          ontouchstart="event.preventDefault(); setTouchMove('r', true)" ontouchend="setTouchMove('r', false)" ontouchcancel="setTouchMove('r', false)"
-          class="rounded-xl bg-slate-800/90 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold text-lg sm:text-xl active:bg-amber-500 active:text-slate-950 transition flex items-center justify-center shadow">▶</button>
-        <div></div>
-        <button id="btn-move-b" type="button"
-          onmousedown="setTouchMove('b', true)" onmouseup="setTouchMove('b', false)" onmouseleave="setTouchMove('b', false)"
-          ontouchstart="event.preventDefault(); setTouchMove('b', true)" ontouchend="setTouchMove('b', false)" ontouchcancel="setTouchMove('b', false)"
-          class="rounded-xl bg-slate-800/90 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold text-lg sm:text-xl active:bg-amber-500 active:text-slate-950 transition flex items-center justify-center shadow">▼</button>
-        <div></div>
-      </div>
-    </div>
-
-    <!-- Always-Visible On-Screen Action & Camera Rotation Pad (Right Bottom - Desktop & Mobile) -->
-    <div class="fixed bottom-4 right-4 z-40 select-none">
-      <div class="glass-panel rounded-2xl p-2 flex flex-col gap-2 w-40 sm:w-44">
-        <div class="grid grid-cols-2 gap-1.5">
-          <button type="button"
-            onmousedown="setTouchTurn('l', true)" onmouseup="setTouchTurn('l', false)" onmouseleave="setTouchTurn('l', false)"
-            ontouchstart="event.preventDefault(); setTouchTurn('l', true)" ontouchend="setTouchTurn('l', false)" ontouchcancel="setTouchTurn('l', false)"
-            class="py-2.5 rounded-xl bg-slate-800/90 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold active:bg-amber-500 active:text-slate-950 transition">↺ 좌회전</button>
-          <button type="button"
-            onmousedown="setTouchTurn('r', true)" onmouseup="setTouchTurn('r', false)" onmouseleave="setTouchTurn('r', false)"
-            ontouchstart="event.preventDefault(); setTouchTurn('r', true)" ontouchend="setTouchTurn('r', false)" ontouchcancel="setTouchTurn('r', false)"
-            class="py-2.5 rounded-xl bg-slate-800/90 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold active:bg-amber-500 active:text-slate-950 transition">↻ 우회전</button>
-        </div>
-        <button type="button" onclick="openNearestQuiz()"
-          class="gold-btn py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1 shadow">
-          <span>🔍</span><span>E 조사하기</span>
-        </button>
-        <button type="button" onclick="toggleViewMode()"
-          class="py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-amber-400/40 text-amber-200 text-xs font-bold flex items-center justify-center gap-1 transition">
-          <span id="pad-view-icon">🕵️</span><span id="pad-view-label">V 1·3인칭 전환</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- ================= QUIZ OVERLAY MODAL ================= -->
-    <div id="quiz-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="glass-panel rounded-3xl p-5 sm:p-7 max-w-xl w-full fade-in space-y-4 max-h-[90vh] overflow-y-auto">
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <div id="quiz-svg-box" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-900 border border-amber-500/40 flex items-center justify-center p-2 shrink-0"></div>
-            <div>
-              <span id="q-type-badge" class="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-bold mb-1">객관식</span>
-              <div id="q-artifact-name" class="font-serif-kr font-bold text-amber-100 text-sm sm:text-base">유물 조사</div>
-            </div>
-          </div>
-          <button onclick="closeQuizModal()" class="text-slate-400 hover:text-slate-100 text-2xl leading-none px-1">&times;</button>
-        </div>
-
-        <h3 id="q-text" class="text-base sm:text-lg font-bold text-slate-100 leading-snug"></h3>
-
-        <div id="answer-area"></div>
-
-        <div id="feedback-box" class="hidden rounded-2xl p-4 border text-sm fade-in">
-          <div class="flex items-center justify-between gap-2 mb-1">
-            <span id="feedback-title" class="font-bold"></span>
-            <span id="feedback-points" class="font-mono font-bold text-sm"></span>
-          </div>
-          <p id="feedback-explanation" class="text-slate-200/90 text-xs sm:text-sm leading-relaxed"></p>
-          <div class="mt-3 flex justify-end">
-            <button onclick="afterQuizContinue()" class="gold-btn px-5 py-2 rounded-xl text-sm">계속 탐험하기 →</button>
-          </div>
-        </div>
-      </div>
-    </div>
   </section>
 
-  <!-- ================= SCREEN 6: RESULT ================= -->
-  <section id="screen-result" class="hidden min-h-screen pt-24 pb-12 px-4 max-w-2xl mx-auto relative z-20 fade-in flex items-center">
-    <div class="glass-panel rounded-3xl p-7 sm:p-9 w-full text-center space-y-6">
-      <div>
-        <div id="result-badge-wrap" class="mb-3"></div>
-        <h2 id="result-title" class="font-serif-kr text-2xl sm:text-3xl font-bold text-amber-100">수사 완료!</h2>
-        <p id="result-subtitle" class="text-slate-400 text-sm mt-1">결과 리포트가 도착했습니다.</p>
-      </div>
+  <!-- 4. 게임 중 온스크린 컨트롤 (키보드 없이 마우스/터치 지원) -->
+  <div id="game-controls" class="hidden">
+    <!-- 가까운 유물 조사 안내 배너 -->
+    <div id="interact-hint" class="fixed top-16 left-1/2 -translate-x-1/2 z-20 glass px-4 py-2 rounded-full text-amber-300 font-bold text-sm hidden">
+      🔍 <span id="hint-artifact-name"></span> 발견! [E 조사] 버튼을 누르세요
+    </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-        <div class="rounded-2xl bg-slate-900/90 border border-slate-700 p-3.5">
-          <div class="text-xs text-slate-400">맞힌 문제</div>
-          <div id="res-correct" class="text-xl font-bold text-emerald-400 mt-1">0개</div>
-        </div>
-        <div class="rounded-2xl bg-slate-900/90 border border-slate-700 p-3.5">
-          <div class="text-xs text-slate-400">틀린 문제</div>
-          <div id="res-wrong" class="text-xl font-bold text-rose-400 mt-1">0개</div>
-        </div>
-        <div class="rounded-2xl bg-slate-900/90 border border-slate-700 p-3.5">
-          <div class="text-xs text-slate-400">남은 시간</div>
-          <div id="res-time" class="text-xl font-bold text-sky-300 mt-1">0초</div>
-        </div>
-        <div class="rounded-2xl bg-amber-500/15 border border-amber-500/40 p-3.5">
-          <div class="text-xs text-amber-200">최종 점수</div>
-          <div id="res-total" class="text-xl font-bold text-amber-300 mt-1">0점</div>
-        </div>
-      </div>
+    <!-- 좌하단 이동 방향키 -->
+    <div class="fixed bottom-5 left-5 z-20 grid grid-cols-3 gap-2 w-40 h-40">
+      <div></div>
+      <button class="pad-btn text-xl" data-key="up">▲</button>
+      <div></div>
+      <button class="pad-btn text-xl" data-key="left">◀</button>
+      <button class="pad-btn text-xl" data-key="down">▼</button>
+      <button class="pad-btn text-xl" data-key="right">▶</button>
+    </div>
 
-      <div class="rounded-2xl bg-slate-950/70 border border-slate-800 px-4 py-3 text-xs sm:text-sm text-slate-300">
-        정답(<span id="calc-base" class="text-emerald-300 font-semibold">0</span>) + 남은 시간 보너스(<span id="calc-bonus" class="text-sky-300 font-semibold">0</span>) − 오답 감점(<span id="calc-penalty" class="text-rose-300 font-semibold">0</span>) = <strong id="calc-final" class="text-amber-300">0점</strong>
+    <!-- 우하단 회전 / 조사 / 시점전환 버튼 -->
+    <div class="fixed bottom-5 right-5 z-20 flex flex-col items-end gap-2">
+      <div class="flex gap-2">
+        <button id="btn-toggle-view" onclick="toggleCameraMode()" class="pad-btn px-3 h-12 text-xs sm:text-sm">
+          👁️ 3인칭 (V)
+        </button>
+        <button id="btn-interact" onclick="tryInteract()" class="pad-btn px-4 h-12 text-xs sm:text-sm bg-amber-600/80 border-amber-300 text-white">
+          🔍 조사 (E)
+        </button>
       </div>
-
-      <div id="result-battle-ranking" class="hidden text-left space-y-2">
-        <h4 class="text-sm font-bold text-amber-200">대결 최종 순위</h4>
-        <div id="result-ranking-list" class="space-y-2"></div>
-      </div>
-
-      <div class="flex flex-col sm:flex-row gap-3 pt-2">
-        <button onclick="retryGame()" class="gold-btn flex-1 py-3 rounded-2xl text-sm">다시 탐험하기</button>
-        <button onclick="goToLobby()" class="flex-1 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-semibold text-sm">메인 로비로</button>
+      <div class="flex gap-2">
+        <button class="pad-btn w-16 h-12 text-lg" data-key="rotL">↺</button>
+        <button class="pad-btn w-16 h-12 text-lg" data-key="rotR">↻</button>
       </div>
     </div>
-  </section>
+  </div>
 
-  <!-- ================= CREATE ROOM MODAL ================= -->
-  <div id="modal-create-room" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-panel rounded-3xl p-6 max-w-md w-full fade-in space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="font-serif-kr text-xl font-bold text-amber-100">새 대결 방 만들기</h3>
-        <button onclick="toggleCreateRoomModal(false)" class="text-slate-400 hover:text-slate-100 text-2xl leading-none">&times;</button>
+  <!-- 5. 퀴즈 모달 -->
+  <div id="quiz-modal" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 hidden">
+    <div class="glass rounded-2xl p-6 max-w-md w-full shadow-2xl">
+      <div class="flex justify-between items-center mb-2">
+        <span id="quiz-type-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 font-bold"></span>
+        <span id="quiz-artifact-label" class="text-xs text-amber-400 font-bold"></span>
       </div>
-      <form id="create-room-form" class="space-y-4">
-        <div>
-          <label class="block text-xs font-semibold text-amber-200 mb-1.5">방 이름</label>
-          <input id="new-room-title" type="text" required maxlength="20" placeholder="예: 조선관 명탐정 모여라!" class="w-full px-4 py-3 rounded-2xl bg-slate-900 border border-slate-700 focus:border-amber-400 outline-none text-sm text-slate-100" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-amber-200 mb-1.5">전시관 선택</label>
-          <select id="new-room-hall" class="w-full px-4 py-3 rounded-2xl bg-slate-900 border border-slate-700 focus:border-amber-400 outline-none text-sm text-slate-100">
-            <option value="prehistoric">선사관</option>
-            <option value="threeKingdoms">삼국관</option>
-            <option value="northSouth">남북국관</option>
-            <option value="goryeo">고려관</option>
-            <option value="joseon">조선관</option>
-            <option value="modern">근대관</option>
-          </select>
-        </div>
-        <div class="flex gap-2 pt-2">
-          <button type="button" onclick="toggleCreateRoomModal(false)" class="flex-1 py-3 rounded-2xl bg-slate-800 border border-slate-700 text-slate-300 text-sm font-semibold">취소</button>
-          <button type="submit" class="gold-btn flex-1 py-3 rounded-2xl text-sm">방 생성 & 입장</button>
-        </div>
-      </form>
+      <h3 id="quiz-question" class="text-lg font-extrabold text-white mb-4 leading-snug"></h3>
+      <div id="quiz-body" class="space-y-2.5"></div>
+      <div id="quiz-feedback" class="mt-4 text-center font-bold text-sm hidden"></div>
+    </div>
+  </div>
+
+  <!-- 6. 결과 모달 -->
+  <div id="result-modal" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 hidden">
+    <div class="glass rounded-2xl p-6 max-w-md w-full text-center">
+      <div id="result-icon" class="text-5xl mb-2">🎉</div>
+      <h2 id="result-title" class="text-2xl font-extrabold text-amber-400 mb-3">조사 완료!</h2>
+      <div id="result-details" class="bg-slate-900/80 rounded-xl p-4 text-sm space-y-1.5 mb-5 text-slate-200 border border-slate-700"></div>
+      <button onclick="closeResultAndLobby()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">
+        로비로 돌아가기
+      </button>
     </div>
   </div>
 
   <script>
-    /* ============================================================
-     *  6 HALLS METADATA & THEME COLORS
-     * ============================================================ */
+    // ====== 데이터 정의 (6개 전시관 & 혼합 문제) ======
     const HALLS = {
       prehistoric: {
-        name: '선사관', badge: '제1전시실', color: '#d97706', lightHex: 0xf59e0b, wallHex: 0x1e1914, floorHex: 0x26201a,
-        desc: '구석기~청동기, 빗살무늬 토기와 고인돌·비파형 동검의 흔적'
+        name: '선사관', color: 0x3b2f2f, light: 0xf59e0b, desc: '구석기~청동기 시대의 흔적',
+        questions: [
+          { artifact: '주먹도끼', type: '객관식', q: '경기도 연천 전곡리에서 발견된 구석기 시대의 대표 뗀석기는?', options: ['주먹도끼', '빗살무늬 토기', '비파형 동검', '반달 돌칼'], answer: '주먹도끼' },
+          { artifact: '빗살무늬 토기', type: 'OX', q: '빗살무늬 토기는 신석기 시대에 식량을 저장하기 위해 만들어졌다.', answer: 'O' },
+          { artifact: '비파형 동검', type: '주관식', q: '청동기 시대의 대표적인 무기이자 고조선의 문화 범위를 보여주는 이 청동 검은?', answer: '비파형 동검' },
+          { artifact: '반달 돌칼', type: '객관식', q: '청동기 시대에 벼 이삭을 수확할 때 사용한 농기구는?', options: ['갈돌과 갈판', '반달 돌칼', '가락바퀴', '슴베찌르개'], answer: '반달 돌칼' }
+        ]
       },
-      threeKingdoms: {
-        name: '삼국관', badge: '제2전시실', color: '#e11d48', lightHex: 0xfb7185, wallHex: 0x211419, floorHex: 0x1d161a,
-        desc: '고구려·백제·신라, 금관과 금동대향로·미륵보살반가사유상'
+      three: {
+        name: '삼국관', color: 0x1e293b, light: 0x60a5fa, desc: '고구려·백제·신라의 황금빛 유물',
+        questions: [
+          { artifact: '금동대향로', type: '객관식', q: '백제의 뛰어난 금속 공예 기술과 도교·불교 사상이 담긴 국보 유물은?', options: ['백제 금동대향로', '천마총 금관', '광개토대왕릉비', '칠지도'], answer: '백제 금동대향로' },
+          { artifact: '천마도', type: 'OX', q: '천마총에서 출토된 천마도는 백제 왕실의 그림이다.', answer: 'X' },
+          { artifact: '광개토대왕릉비', type: '주관식', q: '고구려의 전성기를 이끈 왕의 업적을 기리기 위해 장수왕이 세운 비석은?', answer: '광개토대왕릉비' },
+          { artifact: '미륵사지 석탑', type: '객관식', q: '백제 무왕 때 창건된 사찰로 현재 익산에 남아있는 우리나라 최대 규모의 석탑은?', options: ['다보탑', '석가탑', '미륵사지 석탑', '분황사 모전석탑'], answer: '미륵사지 석탑' }
+        ]
       },
-      northSouth: {
-        name: '남북국관', badge: '제3전시실', color: '#0d9488', lightHex: 0x2dd4bf, wallHex: 0x102022, floorHex: 0x131d21,
-        desc: '통일신라와 발해, 불국사·석굴암·이불병좌상·성덕대왕신종'
+      northsouth: {
+        name: '남북국관', color: 0x1e1b4b, light: 0xa78bfa, desc: '통일신라와 발해의 찬란한 문화',
+        questions: [
+          { artifact: '석가탑', type: '객관식', q: '불국사 석가탑(삼층석탑) 안에서 발견된 세계에서 가장 오래된 목판 인쇄물은?', options: ['직지심체요절', '무구정광대다라니경', '팔만대장경', '삼국유사'], answer: '무구정광대다라니경' },
+          { artifact: '이불병좌상', type: 'OX', q: '이불병좌상은 발해의 대표적 불상으로 고구려 양식을 계승했다.', answer: 'O' },
+          { artifact: '석굴암', type: '주관식', q: '통일신라 김대성이 창건한 경주의 인공 석굴 사원은?', answer: '석굴암' },
+          { artifact: '성덕대왕신종', type: '객관식', q: '통일신라 시대에 만들어진 거대한 청동 종으로 일명 에밀레종이라 불리는 것은?', options: ['상원사 동종', '성덕대왕신종', '보신각종', '연지사종'], answer: '성덕대왕신종' }
+        ]
       },
       goryeo: {
-        name: '고려관', badge: '제4전시실', color: '#10b981', lightHex: 0x34d399, wallHex: 0x11211b, floorHex: 0x151e1b,
-        desc: '고려청자·팔만대장경·직지심체요절의 찬란한 문화'
+        name: '고려관', color: 0x0f2922, light: 0x34d399, desc: '비취빛 청자와 기록 문화',
+        questions: [
+          { artifact: '청자 상감운학문 매병', type: '객관식', q: '고려 청자에 무늬를 파고 백토나 흑토를 메워 넣는 독창적 기법은?', options: ['상감기법', '분청기법', '인화기법', '양각기법'], answer: '상감기법' },
+          { artifact: '직지심체요절', type: 'OX', q: '직지심체요절은 현존하는 세계에서 가장 오래된 금속활자본이다.', answer: 'O' },
+          { artifact: '팔만대장경', type: '주관식', q: '몽골의 침입을 부처의 힘으로 물리치려 만든 고려의 목판 대장경은?', answer: '팔만대장경' },
+          { artifact: '수월관음도', type: '객관식', q: '고려 후기에 유행한 섬세하고 화려한 불화로 대표적인 것은?', options: ['몽유도원도', '수월관음도', '인왕제색도', '송하맹호도'], answer: '수월관음도' }
+        ]
       },
       joseon: {
-        name: '조선관', badge: '제5전시실', color: '#2563eb', lightHex: 0x60a5fa, wallHex: 0x12192a, floorHex: 0x161b26,
-        desc: '훈민정음·측우기·백자 달항아리·거중기의 시대'
+        name: '조선관', color: 0x2a1a1a, light: 0xf87171, desc: '백자, 과학 기구, 조선의 기록',
+        questions: [
+          { artifact: '훈민정음 해례본', type: '객관식', q: '세종대왕이 훈민정음을 창제한 뒤 글자의 원리를 설명한 책은?', options: ['훈민정음 해례본', '경국대전', '동의보감', '삼강행실도'], answer: '훈민정음 해례본' },
+          { artifact: '측우기', type: 'OX', q: '측우기는 세종 때 장영실 등이 관여하여 만든 강우량 측정 기구이다.', answer: 'O' },
+          { artifact: '대동여지도', type: '주관식', q: '조선 후기 김정호가 전국을 답사하여 만든 목판 지도는?', answer: '대동여지도' },
+          { artifact: '달항아리', type: '객관식', q: '조선 후기를 대표하는 둥글고 순백색을 띤 자기는?', options: ['청자 매병', '백자 달항아리', '분청사기', '흑유병'], answer: '백자 달항아리' }
+        ]
       },
       modern: {
-        name: '근대관', badge: '제6전시실', color: '#8b5cf6', lightHex: 0xa78bfa, wallHex: 0x1a1528, floorHex: 0x191722,
-        desc: '독립문·대한제국·독립신문·기미독립선언서'
+        name: '근대관', color: 0x172554, light: 0x38bdf8, desc: '대한제국과 독립운동의 발자취',
+        questions: [
+          { artifact: '독립신문', type: '객관식', q: '서재필이 창간한 우리나라 최초의 순한글·영문 민간 신문은?', options: ['한성순보', '독립신문', '황성신문', '대한매일신보'], answer: '독립신문' },
+          { artifact: '대한제국', type: 'OX', q: '고종은 1897년 환구단에서 황제에 즉위하고 국호를 대한제국으로 선포했다.', answer: 'O' },
+          { artifact: '독립기념관', type: '주관식', q: '3·1 운동 이후 1919년 중국 상하이에 수립된 대한민국 최초의 공화제 정부 이름은?', answer: '대한민국 임시정부' },
+          { artifact: '국채보상운동', type: '객관식', q: '1907년 대구에서 시작해 일본에 진 빚을 국민 성금으로 갚으려 한 운동은?', options: ['물산장려운동', '국채보상운동', '신간회 운동', '브나로드 운동'], answer: '국채보상운동' }
+        ]
       }
     };
 
-    /* ============================================================
-     *  SIMPLE SVG ARTIFACT ICONS FOR QUIZ MODAL
-     * ============================================================ */
-    function makeArtifactSvg(emoji, color) {
-      return `<svg viewBox="0 0 80 80" class="w-full h-full">
-        <circle cx="40" cy="40" r="34" fill="${color}" fill-opacity="0.18" stroke="${color}" stroke-width="2.5"/>
-        <text x="40" y="51" text-anchor="middle" font-size="34">${emoji}</text>
-      </svg>`;
-    }
+    // ====== 상태 관리 ======
+    let playerName = localStorage.getItem('nmk_name') || '';
+    let wins = parseInt(localStorage.getItem('nmk_wins') || '0', 10);
+    let bestScores = JSON.parse(localStorage.getItem('nmk_best') || '{}');
+    let rooms = [
+      { id: 1, title: '삼국시대 퀴즈 한판!', hall: 'three', members: ['김유신', '을지문덕'] },
+      { id: 2, title: '선사관 탐험대', hall: 'prehistoric', members: ['고인돌탐정'] }
+    ];
+    let currentRoom = null;
+    let isBattle = false;
+    let currentHallKey = 'prehistoric';
+    let gameActive = false;
+    let isFirstPerson = false;
+    let score = 0;
+    let correctCount = 0;
+    let wrongCount = 0;
+    let timeLeft = 90;
+    let timerInterval = null;
+    let solvedIndices = new Set();
+    let activeQuizIdx = -1;
 
-    /* ============================================================
-     *  QUESTION BANK (6 HALLS × 4 MIXED QUESTIONS)
-     * ============================================================ */
-    const QUESTIONS = {
-      prehistoric: [
-        { artifactName: '빗살무늬 토기', emoji: '🏺', type: 'mcq', question: '신석기 시대에 곡식을 저장하기 위해 만든 대표적인 토기는?', options: ['빗살무늬 토기', '민무늬 토기', '청자 매병', '백자 달항아리'], answer: '빗살무늬 토기', explanation: '빗살무늬 토기는 끝이 뾰족해 강가 모래에 꽂아 사용하던 신석기 대표 토기입니다.' },
-        { artifactName: '연천 전곡리 주먹도끼', emoji: '🪨', type: 'ox', question: '주먹도끼는 신석기 시대에 돌을 갈아서 만든 간석기이다.', answer: 'X', explanation: '주먹도끼는 구석기 시대에 돌을 깨뜨려 만든 대표적인 뗀석기입니다.' },
-        { artifactName: '고인돌', emoji: '🗿', type: 'subjective', question: '청동기 시대에 지배층의 권력을 상징하며 커다란 돌을 올려 만든 무덤 이름은?', accept: ['고인돌', '지석묘'], placeholder: '예: 고인돌', explanation: '고인돌은 청동기 시대 계급 발생과 지배층의 권위를 보여줍니다.' },
-        { artifactName: '비파형 동검', emoji: '🗡️', type: 'mcq', question: '고조선의 문화 범위를 보여주는 대표적인 청동기 무기는?', options: ['비파형 동검', '철제 갑옷', '석검', '환두대도'], answer: '비파형 동검', explanation: '비파형 동검은 탁자식 고인돌과 함께 고조선의 세력 범위를 알려줍니다.' }
-      ],
-      threeKingdoms: [
-        { artifactName: '백제 금동대향로', emoji: '🪔', type: 'mcq', question: '부여 능산리 절터에서 발견된 백제 금속 공예의 걸작은?', options: ['백제 금동대향로', '성덕대왕신종', '천마도', '청동방울'], answer: '백제 금동대향로', explanation: '백제 금동대향로는 불교와 도교의 이상 세계가 정교하게 표현된 국보입니다.' },
-        { artifactName: '광개토대왕릉비', emoji: '📜', type: 'ox', question: '광개토대왕릉비는 고구려의 전성기를 보여주는 비석이다.', answer: 'O', explanation: '장수왕이 아버지 광개토대왕의 업적을 기려 세운 비석입니다.' },
-        { artifactName: '금관총 금관', emoji: '👑', type: 'subjective', question: '나뭇가지 모양 장식이 특징인 화려한 황금 왕관을 남긴 삼국 중 한 나라는?', accept: ['신라'], placeholder: '예: 신라', explanation: '신라는 경주 지역의 돌무지덧널무덤에서 수많은 금관을 남겼습니다.' },
-        { artifactName: '금동미륵보살반가사유상', emoji: '🧘', type: 'ox', question: '반가사유상은 국중박 사유의 방에 전시된 대표적인 불교 조각이다.', answer: 'O', explanation: '국립중앙박물관의 대표 전시 공간인 "사유의 방"에서 두 점의 반가사유상을 만날 수 있습니다.' }
-      ],
-      northSouth: [
-        { artifactName: '성덕대왕신종', emoji: '🔔', type: 'mcq', question: '에밀레종으로도 불리는 통일신라의 대표적인 범종은?', options: ['성덕대왕신종', '다보탑', '석가탑', '팔만대장경'], answer: '성덕대왕신종', explanation: '성덕대왕신종은 웅장한 소리와 아름다운 비천상 무늬로 유명합니다.' },
-        { artifactName: '이불병좌상', emoji: '🪷', type: 'subjective', question: '고구려의 문화를 계승해 두 부처가 나란히 앉아 있는 이불병좌상을 남긴 나라는?', accept: ['발해'], placeholder: '예: 발해', explanation: '발해는 고구려를 계승한 국가로 이불병좌상, 온돌 등의 유산을 남겼습니다.' },
-        { artifactName: '불국사 삼층석탑', emoji: '🗼', type: 'ox', question: '불국사 삼층석탑(석가탑) 안에서 세계에서 가장 오래된 목판 인쇄물인 무구정광대다라니경이 발견되었다.', answer: 'O', explanation: '1966년 석가탑 해체 수리 중 무구정광대다라니경이 발견되었습니다.' },
-        { artifactName: '석굴암 본존불', emoji: '🗿', type: 'mcq', question: '통일신라 경주 토함산에 만들어진 인공 석굴 사원은?', options: ['석굴암', '미륵사', '황룡사', '화엄사'], answer: '석굴암', explanation: '석굴암은 뛰어난 건축 기술과 조형미를 갖춘 유네스코 세계유산입니다.' }
-      ],
-      goryeo: [
-        { artifactName: '청자 상감 운학문 매병', emoji: '🏺', type: 'mcq', question: '표면에 홈을 파고 다른 색의 흙을 채워 무늬를 넣은 고려청자의 기법은?', options: ['상감 기법', '분청 기법', '채색 기법', '음각 기법'], answer: '상감 기법', explanation: '상감 기법은 고려청자만의 독창적이고 아름다운 무늬 표현 기법입니다.' },
-        { artifactName: '직지심체요절', emoji: '📖', type: 'ox', question: '직지심체요절은 현존하는 세계에서 가장 오래된 금속활자본이다.', answer: 'O', explanation: '1377년 청주 흥덕사에서 간행된 세계 최고(最古)의 금속활자본입니다.' },
-        { artifactName: '팔만대장경', emoji: '🪵', type: 'subjective', question: '몽골의 침입을 부처의 힘으로 물리치기 위해 고려가 만든 목판 경전은?', accept: ['팔만대장경', '고려대장경'], placeholder: '예: 팔만대장경', explanation: '해인사 장경판전에 보관된 팔만대장경은 유네스코 세계기록유산입니다.' },
-        { artifactName: '금속활자', emoji: '🔤', type: 'mcq', question: '고려가 세계 최초로 발명해 인쇄술 발전을 이끈 활자는?', options: ['금속활자', '고무활자', '유리활자', '플라스틱활자'], answer: '금속활자', explanation: '고려의 금속활자는 서양의 구텐베르크보다 앞선 혁신적인 발명입니다.' }
-      ],
-      joseon: [
-        { artifactName: '훈민정음 해례본', emoji: '📘', type: 'subjective', question: '1443년 세종대왕이 창제한 우리 고유의 문자 체계 이름은?', accept: ['훈민정음', '한글'], placeholder: '예: 훈민정음', explanation: '세종대왕은 백성을 가르치는 바른 소리라는 뜻의 훈민정음을 창제했습니다.' },
-        { artifactName: '측우기', emoji: '🌧️', type: 'mcq', question: '조선 세종 때 장영실 등이 제작한 세계 최초의 강우량 측정 기구는?', options: ['측우기', '앙부일구', '혼천의', '거중기'], answer: '측우기', explanation: '측우기는 비의 양을 정확히 재어 농사에 활용하기 위해 만든 과학 기구입니다.' },
-        { artifactName: '백자 달항아리', emoji: '⚪', type: 'ox', question: '조선 후기에는 둥근 보름달을 닮은 순백의 달항아리가 유행했다.', answer: 'O', explanation: '조선 백자 달항아리는 절제미와 여유로움을 담은 조선 미학의 상징입니다.' },
-        { artifactName: '거중기', emoji: '🏗️', type: 'mcq', question: '정약용이 수원 화성을 쌓을 때 무거운 돌을 들어 올리기 위해 만든 기구는?', options: ['거중기', '자격루', '해시계', '신기전'], answer: '거중기', explanation: '거중기는 도르래의 원리를 이용해 수원 화성 축조 기간을 크게 단축시켰습니다.' }
-      ],
-      modern: [
-        { artifactName: '독립문', emoji: '🏛️', type: 'mcq', question: '독립협회가 자주독립의 의지를 담아 영은문 자리에 세운 문은?', options: ['독립문', '광화문', '숭례문', '흥인지문'], answer: '독립문', explanation: '1897년 서재필 등 독립협회가 모금을 통해 건립한 자주독립의 상징입니다.' },
-        { artifactName: '독립신문', emoji: '📰', type: 'ox', question: '1896년 창간된 독립신문은 순한글판과 영문판으로 함께 발행되었다.', answer: 'O', explanation: '국민과 외국인 모두에게 개화와 독립의 소식을 알리기 위해 발행되었습니다.' },
-        { artifactName: '대한제국 어보', emoji: '🏵️', type: 'subjective', question: '1897년 고종이 황제 즉위식을 열고 새로 선포한 나라 이름은?', accept: ['대한제국', '대한 제국'], placeholder: '예: 대한제국', explanation: '고종은 자주독립 황제국인 대한제국을 선포하고 광무개혁을 추진했습니다.' },
-        { artifactName: '기미독립선언서', emoji: '📜', type: 'ox', question: '태극기는 1919년 3·1 운동 때 처음 만들어졌다.', answer: 'X', explanation: '태극기는 이미 1882년 박영효가 수신사로 일본에 갈 때 제작해 사용했습니다.' }
-      ]
-    };
+    // 입력 상태
+    const inputState = { up: false, down: false, left: false, right: false, rotL: false, rotR: false };
 
-    /* ============================================================
-     *  STATE & STORAGE
-     * ============================================================ */
-    const STORAGE_KEY = 'nmk_3d_detective_v2';
-    const AI_NAMES = ['세종 AI', '다산 AI', '유관순 AI', '김홍도 AI', '이순신 AI', '신사임당 AI'];
+    // ====== Three.js 3D 장면 ======
+    let scene, camera, renderer, playerMesh, pedestals = [], wallLight;
+    let playerYaw = 0;
 
-    let state = {
-      playerName: '',
-      wins: 0,
-      bestScores: { prehistoric: 0, threeKingdoms: 0, northSouth: 0, goryeo: 0, joseon: 0, modern: 0 },
-      rooms: [
-        { id: 'r1', title: '선사관 3D 탐험방', hall: 'prehistoric', members: ['다산 AI'], max: 4 },
-        { id: 'r2', title: '조선관 명탐정 대결', hall: 'joseon', members: ['세종 AI'], max: 4 },
-        { id: 'r3', title: '고려청자 수사대', hall: 'goryeo', members: ['김홍도 AI'], max: 4 }
-      ],
-      roomFilter: 'all',
-      currentRoomId: null
-    };
-
-    let game = {
-      mode: 'solo',
-      hall: 'prehistoric',
-      viewMode: 'tp', // 'tp' (3rd person) | 'fp' (1st person)
-      score: 0,
-      correctCount: 0,
-      wrongCount: 0,
-      solvedIndices: new Set(),
-      timeLeft: 120,
-      timerId: null,
-      aiTimerId: null,
-      opponents: [],
-      activeQuizIndex: null,
-      answeredCurrent: false
-    };
-
-    function loadStorage() {
-      try {
-        const s = localStorage.getItem(STORAGE_KEY);
-        if (s) {
-          const parsed = JSON.parse(s);
-          state.wins = parsed.wins || 0;
-          state.bestScores = { ...state.bestScores, ...(parsed.bestScores || {}) };
-          if (parsed.playerName) document.getElementById('player-name-input').value = parsed.playerName;
-        }
-      } catch (e) {}
-    }
-
-    function saveStorage() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          playerName: state.playerName,
-          wins: state.wins,
-          bestScores: state.bestScores
-        }));
-      } catch (e) {}
-    }
-
-    function showScreen(id) {
-      ['screen-entry', 'screen-lobby', 'screen-solo-halls', 'screen-battle-lobby', 'screen-room-waiting', 'screen-game', 'screen-result'].forEach(s => {
-        document.getElementById(s).classList.add('hidden');
-      });
-      document.getElementById(id).classList.remove('hidden');
-      const topBar = document.getElementById('top-bar');
-      if (id === 'screen-entry' || id === 'screen-game') {
-        topBar.classList.add('hidden');
-      } else {
-        topBar.classList.remove('hidden');
-        document.getElementById('nav-player-name').textContent = state.playerName;
-        document.getElementById('nav-win-count').textContent = state.wins;
-        document.getElementById('lobby-room-count').textContent = state.rooms.length;
-      }
-    }
-
-    /* ============================================================
-     *  NAVIGATION & ROOMS
-     * ============================================================ */
-    document.getElementById('entry-form').addEventListener('submit', e => {
-      e.preventDefault();
-      const val = document.getElementById('player-name-input').value.trim();
-      if (!val) return;
-      state.playerName = val;
-      saveStorage();
-      goToLobby();
-    });
-
-    function goToLobby() {
-      stopGameLoops();
-      showScreen('screen-lobby');
-    }
-
-    function openSoloHalls() {
-      const grid = document.getElementById('solo-halls-grid');
-      grid.innerHTML = Object.entries(HALLS).map(([key, h]) => `
-        <div class="glass-panel rounded-3xl p-6 flex flex-col justify-between hover:border-amber-400/60 transition">
-          <div>
-            <div class="flex items-center justify-between mb-3">
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border" style="background:${h.color}22; border-color:${h.color}66; color:${h.color};">${h.badge}</span>
-              <span class="text-xs text-slate-300">최고 <b class="text-amber-300">${state.bestScores[key] || 0}</b>점</span>
-            </div>
-            <h3 class="font-serif-kr text-2xl font-bold text-amber-100">${h.name}</h3>
-            <p class="text-slate-400 text-xs sm:text-sm mt-2 leading-relaxed">${h.desc}</p>
-          </div>
-          <button onclick="startGame('solo', '${key}')" class="gold-btn w-full py-3 rounded-2xl mt-5 text-sm">${h.name} 3D 탐험 →</button>
-        </div>
-      `).join('');
-      showScreen('screen-solo-halls');
-    }
-
-    function openBattleLobby() {
-      renderRoomFilters();
-      renderRoomList();
-      showScreen('screen-battle-lobby');
-    }
-
-    function renderRoomFilters() {
-      const bar = document.getElementById('room-filter-bar');
-      const items = [['all', '전체'], ...Object.entries(HALLS).map(([k, h]) => [k, h.name])];
-      bar.innerHTML = items.map(([k, label]) => `
-        <button onclick="state.roomFilter='${k}'; renderRoomFilters(); renderRoomList();" class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${state.roomFilter === k ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-700 hover:border-amber-400/50'}">${label}</button>
-      `).join('');
-    }
-
-    function renderRoomList() {
-      const grid = document.getElementById('room-list-grid');
-      const list = state.rooms.filter(r => state.roomFilter === 'all' || r.hall === state.roomFilter);
-      if (list.length === 0) {
-        grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-400">해당 전시관의 대기방이 없습니다. 새 방을 만들어 보세요!</div>`;
-        return;
-      }
-      grid.innerHTML = list.map(r => {
-        const h = HALLS[r.hall];
-        return `
-          <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border" style="background:${h.color}22; border-color:${h.color}66; color:${h.color};">${h.name}</span>
-                <span class="text-xs text-slate-400">${r.members.length} / ${r.max}명</span>
-              </div>
-              <h4 class="font-bold text-slate-100">${escapeHtml(r.title)}</h4>
-              <p class="text-xs text-slate-400 mt-1 truncate">멤버: ${r.members.map(escapeHtml).join(', ')}</p>
-            </div>
-            <button onclick="joinRoom('${r.id}')" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-amber-500 hover:text-slate-950 border border-slate-700 text-sm font-bold transition">입장하기</button>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function toggleCreateRoomModal(show) {
-      document.getElementById('modal-create-room').classList.toggle('hidden', !show);
-      if (show) document.getElementById('new-room-title').focus();
-    }
-
-    document.getElementById('create-room-form').addEventListener('submit', e => {
-      e.preventDefault();
-      const title = document.getElementById('new-room-title').value.trim();
-      const hall = document.getElementById('new-room-hall').value;
-      if (!title) return;
-      const room = { id: 'room-' + Date.now(), title, hall, members: [state.playerName], max: 4 };
-      state.rooms.unshift(room);
-      document.getElementById('new-room-title').value = '';
-      toggleCreateRoomModal(false);
-      joinRoom(room.id);
-    });
-
-    function joinRoom(roomId) {
-      const room = state.rooms.find(r => r.id === roomId);
-      if (!room) return;
-      state.currentRoomId = roomId;
-      if (!room.members.includes(state.playerName) && room.members.length < room.max) {
-        room.members.push(state.playerName);
-      }
-      renderWaitingRoom();
-      showScreen('screen-room-waiting');
-    }
-
-    function leaveRoom() {
-      const room = state.rooms.find(r => r.id === state.currentRoomId);
-      if (room) room.members = room.members.filter(m => m !== state.playerName);
-      state.currentRoomId = null;
-      openBattleLobby();
-    }
-
-    function inviteAiMember() {
-      const room = state.rooms.find(r => r.id === state.currentRoomId);
-      if (!room || room.members.length >= room.max) return;
-      const avail = AI_NAMES.filter(n => !room.members.includes(n));
-      room.members.push(avail[Math.floor(Math.random() * avail.length)] || `AI탐정${room.members.length}`);
-      renderWaitingRoom();
-    }
-
-    function renderWaitingRoom() {
-      const room = state.rooms.find(r => r.id === state.currentRoomId);
-      if (!room) return;
-      const h = HALLS[room.hall];
-      document.getElementById('waiting-room-hall-badge').textContent = h.name;
-      document.getElementById('waiting-room-title').textContent = room.title;
-      document.getElementById('waiting-member-count').textContent = `${room.members.length} / ${room.max}명`;
-      document.getElementById('waiting-members-list').innerHTML = room.members.map(m => {
-        const isMe = m === state.playerName;
-        return `<div class="rounded-2xl px-4 py-3 flex items-center justify-between border ${isMe ? 'bg-amber-500/15 border-amber-400/50' : 'bg-slate-900 border-slate-700'}">
-          <span class="font-bold text-sm">${isMe ? '🕵️ ' : '🤖 '}${escapeHtml(m)}</span>
-          ${isMe ? '<span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-200 font-semibold">나</span>' : ''}
-        </div>`;
-      }).join('');
-      const startBtn = document.getElementById('btn-start-battle');
-      startBtn.disabled = room.members.length < 2;
-      startBtn.textContent = room.members.length >= 2 ? `3D 대결 시작 (${room.members.length}명)` : '게임 시작 (2인 이상)';
-      document.getElementById('btn-invite-ai').disabled = room.members.length >= room.max;
-    }
-
-    function startBattleFromRoom() {
-      const room = state.rooms.find(r => r.id === state.currentRoomId);
-      if (!room || room.members.length < 2) return;
-      const opponents = room.members.filter(m => m !== state.playerName).map(name => ({ name, score: 0 }));
-      startGame('battle', room.hall, opponents);
-    }
-
-    /* ============================================================
-     *  THREE.JS 3D MUSEUM ENGINE
-     * ============================================================ */
-    let scene, camera, renderer, playerMesh, animId;
-    let artifactNodes = []; // [{ group, beam, mesh, index, pos }]
-    let keys = { f: false, b: false, l: false, r: false };
-    let turnKeys = { l: false, r: false };
-    let playerYaw = 0; // facing direction (radians)
-    let isDragging = false, lastX = 0;
-    let nearestArtifactIdx = null;
-    const ROOM_BOUND = 11.5;
-
-    function initThreeScene(hallKey) {
-      const container = document.getElementById('three-canvas-container');
-      container.innerHTML = '';
-      artifactNodes = [];
-
-      const h = HALLS[hallKey];
+    function init3D() {
+      const container = document.getElementById('canvas-container');
       scene = new THREE.Scene();
-      scene.background = new THREE.Color(h.wallHex);
-      scene.fog = new THREE.FogExp2(h.wallHex, 0.032);
+      scene.background = new THREE.Color(0x0b1120);
+      scene.fog = new THREE.Fog(0x0b1120, 10, 42);
 
       camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 100);
       renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -797,478 +342,258 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       container.appendChild(renderer.domElement);
 
-      // Lights
-      const ambient = new THREE.AmbientLight(0xffffff, 0.45);
-      scene.add(ambient);
-      const centerSpot = new THREE.PointLight(h.lightHex, 1.4, 38);
-      centerSpot.position.set(0, 7.5, 0);
-      scene.add(centerSpot);
+      // 조명
+      scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+      wallLight = new THREE.PointLight(0xf59e0b, 1.5, 45);
+      wallLight.position.set(0, 8, 0);
+      scene.add(wallLight);
 
-      // Floor
-      const floorGeo = new THREE.PlaneGeometry(28, 28);
-      const floorMat = new THREE.MeshStandardMaterial({ color: h.floorHex, roughness: 0.45, metalness: 0.15 });
+      // 바닥 (박물관 대리석 느낌)
+      const floorGeo = new THREE.PlaneGeometry(34, 34);
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.4, metalness: 0.1 });
       const floor = new THREE.Mesh(floorGeo, floorMat);
       floor.rotation.x = -Math.PI / 2;
       scene.add(floor);
 
-      // Subtle Floor Grid
-      const grid = new THREE.GridHelper(28, 14, h.lightHex, 0x334155);
+      // 격자 무늬 가이드
+      const grid = new THREE.GridHelper(34, 17, 0xf59e0b, 0x334155);
       grid.position.y = 0.01;
-      grid.material.opacity = 0.18;
-      grid.material.transparent = true;
       scene.add(grid);
 
-      // Walls (4 sides)
-      const wallMat = new THREE.MeshStandardMaterial({ color: h.wallHex, roughness: 0.85 });
-      const wallGeo = new THREE.BoxGeometry(28, 9, 0.5);
-      [
-        [0, 4.5, -14, 0],
-        [0, 4.5, 14, 0],
-        [-14, 4.5, 0, Math.PI / 2],
-        [14, 4.5, 0, Math.PI / 2]
-      ].forEach(([x, y, z, ry]) => {
-        const w = new THREE.Mesh(wallGeo, wallMat);
-        w.position.set(x, y, z);
-        w.rotation.y = ry;
-        scene.add(w);
+      // 사방 벽
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+      const walls = [
+        [0, 3.5, -17, 34, 7, 1],
+        [0, 3.5, 17, 34, 7, 1],
+        [-17, 3.5, 0, 1, 7, 34],
+        [17, 3.5, 0, 1, 7, 34]
+      ];
+      walls.forEach(([x, y, z, w, h, d]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+        m.position.set(x, y, z);
+        scene.add(m);
       });
 
-      // Decorative Gold Trim Pillars
-      const pillarGeo = new THREE.BoxGeometry(0.6, 9, 0.6);
-      const pillarMat = new THREE.MeshStandardMaterial({ color: 0xd9a05b, roughness: 0.35, metalness: 0.6 });
-      [[-13.5, -13.5], [13.5, -13.5], [-13.5, 13.5], [13.5, 13.5]].forEach(([px, pz]) => {
-        const p = new THREE.Mesh(pillarGeo, pillarMat);
-        p.position.set(px, 4.5, pz);
-        scene.add(p);
-      });
-
-      // 3D Detective Character (Fedora Hat + Trench Coat)
+      // 탐정 캐릭터 (3인칭용)
       playerMesh = new THREE.Group();
-      const coatMat = new THREE.MeshStandardMaterial({ color: 0xb08968, roughness: 0.7 });
-      const hatMat = new THREE.MeshStandardMaterial({ color: 0x5c3d2e, roughness: 0.6 });
-      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf3d5b5 });
-      const beltMat = new THREE.MeshStandardMaterial({ color: 0xd9a05b, metalness: 0.7 });
-
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 1.1, 12), coatMat);
-      body.position.y = 0.85;
-      playerMesh.add(body);
-
-      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.1, 12), beltMat);
-      belt.position.y = 0.88;
-      playerMesh.add(belt);
-
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 16), skinMat);
-      head.position.y = 1.62;
+      const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.55, 1.35, 12), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+      coat.position.y = 0.7;
+      playerMesh.add(coat);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), new THREE.MeshStandardMaterial({ color: 0xfde68a }));
+      head.position.y = 1.65;
       playerMesh.add(head);
-
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 16), hatMat);
-      brim.position.y = 1.82;
-      playerMesh.add(brim);
-
-      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.28, 16), hatMat);
-      crown.position.y = 1.96;
-      playerMesh.add(crown);
-
-      playerMesh.position.set(0, 0, 8);
-      playerYaw = 0;
+      const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 16), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+      hatBrim.position.y = 1.92;
+      playerMesh.add(hatBrim);
+      const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.35, 16), new THREE.MeshStandardMaterial({ color: 0x1f2937 }));
+      hatTop.position.y = 2.1;
+      playerMesh.add(hatTop);
       scene.add(playerMesh);
 
-      // 4 Artifact Pedestals with Glass Cases & Light Beams
-      const positions = [[-6.5, -5.5], [6.5, -5.5], [-6.5, 2.5], [6.5, 2.5]];
-      const questions = QUESTIONS[hallKey];
-      positions.forEach(([ax, az], idx) => {
-        if (!questions[idx]) return;
-        const grp = new THREE.Group();
-        grp.position.set(ax, 0, az);
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
 
-        // Pedestal
-        const ped = new THREE.Mesh(
-          new THREE.BoxGeometry(1.6, 1.2, 1.6),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.3 })
+      animate();
+    }
+
+    function buildHallPedestals(hallKey) {
+      pedestals.forEach(p => scene.remove(p.group));
+      pedestals = [];
+      const hall = HALLS[hallKey];
+      scene.background = new THREE.Color(hall.color);
+      scene.fog = new THREE.Fog(hall.color, 12, 40);
+      wallLight.color.setHex(hall.light);
+
+      const coords = [
+        [-6.5, -6.5], [6.5, -6.5],
+        [-6.5, 5.5], [6.5, 5.5]
+      ];
+      coords.forEach(([x, z], idx) => {
+        const g = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 1.8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+        base.position.y = 0.55;
+        g.add(base);
+
+        const artifact = new THREE.Mesh(
+          idx % 2 === 0 ? new THREE.OctahedronGeometry(0.55) : new THREE.TorusKnotGeometry(0.35, 0.12, 48, 8),
+          new THREE.MeshStandardMaterial({ color: hall.light, emissive: hall.light, emissiveIntensity: 0.45, metalness: 0.6, roughness: 0.2 })
         );
-        ped.position.y = 0.6;
-        grp.add(ped);
+        artifact.position.y = 1.85;
+        g.add(artifact);
 
-        // Glass Case
         const glass = new THREE.Mesh(
-          new THREE.BoxGeometry(1.4, 1.5, 1.4),
-          new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.16, roughness: 0.1 })
+          new THREE.BoxGeometry(1.6, 1.6, 1.6),
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, wireframe: true })
         );
-        glass.position.y = 1.95;
-        grp.add(glass);
+        glass.position.y = 1.9;
+        g.add(glass);
 
-        // Floating Golden Artifact Core
-        const art = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.42, 0),
-          new THREE.MeshStandardMaterial({ color: h.lightHex, emissive: h.lightHex, emissiveIntensity: 0.45, metalness: 0.6, roughness: 0.2 })
-        );
-        art.position.y = 1.95;
-        grp.add(art);
-
-        // Light Beam
-        const beam = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.15, 0.9, 6.5, 16, 1, true),
-          new THREE.MeshBasicMaterial({ color: h.lightHex, transparent: true, opacity: 0.18, side: THREE.DoubleSide })
-        );
-        beam.position.y = 3.6;
-        grp.add(beam);
-
-        // Local Spot
-        const pt = new THREE.PointLight(h.lightHex, 0.85, 8);
-        pt.position.y = 2.8;
-        grp.add(pt);
-
-        scene.add(grp);
-        artifactNodes.push({ group: grp, beam, mesh: art, index: idx, pos: new THREE.Vector3(ax, 0, az) });
+        g.position.set(x, 0, z);
+        scene.add(g);
+        pedestals.push({ group: g, artifact, x, z, idx });
       });
 
-      // Mouse drag to rotate camera
-      renderer.domElement.addEventListener('pointerdown', e => { isDragging = true; lastX = e.clientX; });
-      window.addEventListener('pointerup', () => { isDragging = false; });
-      window.addEventListener('pointermove', e => {
-        if (!isDragging || !document.getElementById('quiz-modal').classList.contains('hidden') === false) return;
-        const dx = e.clientX - lastX;
-        lastX = e.clientX;
-        playerYaw -= dx * 0.0055;
-      });
-      // Click directly on canvas if near artifact
-      renderer.domElement.addEventListener('click', () => {
-        if (nearestArtifactIdx !== null && document.getElementById('quiz-modal').classList.contains('hidden')) {
-          openQuizModal(nearestArtifactIdx);
-        }
-      });
-
-      window.addEventListener('resize', handleResize);
-      animate3D();
+      playerMesh.position.set(0, 0, 10);
+      playerYaw = 0;
     }
 
-    function handleResize() {
-      if (!renderer || !camera) return;
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    }
+    let nearestIdx = -1;
+    function animate() {
+      requestAnimationFrame(animate);
 
-    function animate3D() {
-      animId = requestAnimationFrame(animate3D);
-      const quizOpen = !document.getElementById('quiz-modal').classList.contains('hidden');
+      if (gameActive && document.getElementById('quiz-modal').classList.contains('hidden')) {
+        const rotSpeed = 0.04;
+        const moveSpeed = 0.16;
+        if (inputState.rotL) playerYaw += rotSpeed;
+        if (inputState.rotR) playerYaw -= rotSpeed;
 
-      if (!quizOpen && playerMesh) {
-        const speed = 0.14;
-        const turnSpeed = 0.04;
-        if (turnKeys.l) playerYaw += turnSpeed;
-        if (turnKeys.r) playerYaw -= turnSpeed;
+        const fwdX = -Math.sin(playerYaw);
+        const fwdZ = -Math.cos(playerYaw);
+        const rightX = Math.cos(playerYaw);
+        const rightZ = -Math.sin(playerYaw);
 
-        const forward = new THREE.Vector3(-Math.sin(playerYaw), 0, -Math.cos(playerYaw));
-        const right = new THREE.Vector3(Math.cos(playerYaw), 0, -Math.sin(playerYaw));
-        if (keys.f) playerMesh.position.addScaledVector(forward, speed);
-        if (keys.b) playerMesh.position.addScaledVector(forward, -speed);
-        if (keys.l) playerMesh.position.addScaledVector(right, -speed);
-        if (keys.r) playerMesh.position.addScaledVector(right, speed);
+        let nx = playerMesh.position.x;
+        let nz = playerMesh.position.z;
+        if (inputState.up) { nx += fwdX * moveSpeed; nz += fwdZ * moveSpeed; }
+        if (inputState.down) { nx -= fwdX * moveSpeed; nz -= fwdZ * moveSpeed; }
+        if (inputState.left) { nx -= rightX * moveSpeed; nz -= rightZ * moveSpeed; }
+        if (inputState.right) { nx += rightX * moveSpeed; nz += rightZ * moveSpeed; }
 
-        // Clamp within museum walls
-        playerMesh.position.x = Math.max(-ROOM_BOUND, Math.min(ROOM_BOUND, playerMesh.position.x));
-        playerMesh.position.z = Math.max(-ROOM_BOUND, Math.min(ROOM_BOUND, playerMesh.position.z));
+        // 벽 충돌 제한
+        playerMesh.position.x = Math.max(-15.5, Math.min(15.5, nx));
+        playerMesh.position.z = Math.max(-15.5, Math.min(15.5, nz));
         playerMesh.rotation.y = playerYaw;
-      }
 
-      // Spin artifacts & check proximity
-      nearestArtifactIdx = null;
-      let minDist = 3.2;
-      const t = performance.now() * 0.002;
-      artifactNodes.forEach(node => {
-        node.mesh.rotation.y = t;
-        node.mesh.position.y = 1.95 + Math.sin(t * 1.5 + node.index) * 0.12;
-        const solved = game.solvedIndices.has(node.index);
-        node.beam.visible = !solved;
-        node.mesh.material.emissiveIntensity = solved ? 0.05 : 0.45;
-        if (!solved && playerMesh) {
-          const d = playerMesh.position.distanceTo(node.pos);
-          if (d < minDist) { minDist = d; nearestArtifactIdx = node.index; }
-        }
-      });
+        // 유물 회전 및 거리 체크
+        nearestIdx = -1;
+        let minDist = 3.2;
+        pedestals.forEach(p => {
+          p.artifact.rotation.y += 0.025;
+          if (solvedIndices.has(p.idx)) {
+            p.artifact.material.color.setHex(0x64748b);
+            p.artifact.material.emissiveIntensity = 0.05;
+          } else {
+            const d = Math.hypot(playerMesh.position.x - p.x, playerMesh.position.z - p.z);
+            if (d < minDist) { minDist = d; nearestIdx = p.idx; }
+          }
+        });
 
-      const prompt = document.getElementById('interact-prompt');
-      if (nearestArtifactIdx !== null && !quizOpen) {
-        const q = QUESTIONS[game.hall][nearestArtifactIdx];
-        document.getElementById('interact-prompt-text').textContent = `${q.artifactName} 조사하기 [E]`;
-        prompt.classList.remove('hidden');
-      } else {
-        prompt.classList.add('hidden');
-      }
-
-      // Camera: 1st Person vs 3rd Person
-      if (playerMesh) {
-        if (game.viewMode === 'fp') {
-          playerMesh.visible = false;
-          camera.position.set(playerMesh.position.x, 1.75, playerMesh.position.z);
-          const look = new THREE.Vector3(
-            playerMesh.position.x - Math.sin(playerYaw) * 5,
-            1.65,
-            playerMesh.position.z - Math.cos(playerYaw) * 5
-          );
-          camera.lookAt(look);
+        const hintEl = document.getElementById('interact-hint');
+        if (nearestIdx !== -1) {
+          document.getElementById('hint-artifact-name').textContent = HALLS[currentHallKey].questions[nearestIdx].artifact;
+          hintEl.classList.remove('hidden');
         } else {
-          playerMesh.visible = true;
-          const dist = 5.0;
-          const camX = playerMesh.position.x + Math.sin(playerYaw) * dist;
-          const camZ = playerMesh.position.z + Math.cos(playerYaw) * dist;
-          camera.position.lerp(new THREE.Vector3(camX, 3.3, camZ), 0.15);
-          camera.lookAt(playerMesh.position.x, 1.4, playerMesh.position.z);
+          hintEl.classList.add('hidden');
         }
+      }
+
+      // 카메라 1인칭 / 3인칭 적용
+      if (isFirstPerson) {
+        playerMesh.visible = false;
+        camera.position.set(playerMesh.position.x, 1.75, playerMesh.position.z);
+        camera.lookAt(
+          playerMesh.position.x - Math.sin(playerYaw) * 5,
+          1.65,
+          playerMesh.position.z - Math.cos(playerYaw) * 5
+        );
+      } else {
+        playerMesh.visible = true;
+        camera.position.set(
+          playerMesh.position.x + Math.sin(playerYaw) * 5.2,
+          3.4,
+          playerMesh.position.z + Math.cos(playerYaw) * 5.2
+        );
+        camera.lookAt(playerMesh.position.x, 1.5, playerMesh.position.z);
       }
 
       renderer.render(scene, camera);
     }
 
-    /* ============================================================
-     *  CONTROLS (KEYBOARD & TOUCH)
-     * ============================================================ */
+    // ====== 조작 이벤트 (온스크린 + 키보드) ======
+    document.querySelectorAll('.pad-btn[data-key]').forEach(btn => {
+      const k = btn.dataset.key;
+      const start = e => { e.preventDefault(); inputState[k] = true; btn.classList.add('active'); };
+      const end = e => { e.preventDefault(); inputState[k] = false; btn.classList.remove('active'); };
+      btn.addEventListener('mousedown', start);
+      btn.addEventListener('mouseup', end);
+      btn.addEventListener('mouseleave', end);
+      btn.addEventListener('touchstart', start, { passive: false });
+      btn.addEventListener('touchend', end);
+      btn.addEventListener('touchcancel', end);
+    });
+
     window.addEventListener('keydown', e => {
-      if (document.getElementById('screen-game').classList.contains('hidden')) return;
       if (e.target.tagName === 'INPUT') return;
-      const k = e.key.toLowerCase();
-      if (k === 'w' || e.key === 'ArrowUp') keys.f = true;
-      if (k === 's' || e.key === 'ArrowDown') keys.b = true;
-      if (k === 'a' || e.key === 'ArrowLeft') keys.l = true;
-      if (k === 'd' || e.key === 'ArrowRight') keys.r = true;
-      if (k === 'v') toggleViewMode();
-      if (k === 'e' && nearestArtifactIdx !== null && document.getElementById('quiz-modal').classList.contains('hidden')) {
-        openQuizModal(nearestArtifactIdx);
-      }
+      const map = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyQ: 'rotL', KeyZ: 'rotL', KeyC: 'rotR' };
+      if (map[e.code]) inputState[map[e.code]] = true;
+      if (e.code === 'KeyV' && gameActive) toggleCameraMode();
+      if (e.code === 'KeyE' && gameActive) tryInteract();
     });
     window.addEventListener('keyup', e => {
-      const k = e.key.toLowerCase();
-      if (k === 'w' || e.key === 'ArrowUp') keys.f = false;
-      if (k === 's' || e.key === 'ArrowDown') keys.b = false;
-      if (k === 'a' || e.key === 'ArrowLeft') keys.l = false;
-      if (k === 'd' || e.key === 'ArrowRight') keys.r = false;
+      const map = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyQ: 'rotL', KeyZ: 'rotL', KeyC: 'rotR' };
+      if (map[e.code]) inputState[map[e.code]] = false;
     });
 
-    function setTouchMove(dir, active) { keys[dir] = active; }
-    function setTouchTurn(dir, active) { turnKeys[dir] = active; }
-
-    function toggleViewMode() {
-      game.viewMode = game.viewMode === 'tp' ? 'fp' : 'tp';
-      document.getElementById('view-label').textContent = game.viewMode === 'fp' ? '1인칭 (V)' : '3인칭 (V)';
-      document.getElementById('view-icon').textContent = game.viewMode === 'fp' ? '🔍' : '🕵️';
-      const padLabel = document.getElementById('pad-view-label');
-      const padIcon = document.getElementById('pad-view-icon');
-      if (padLabel) padLabel.textContent = game.viewMode === 'fp' ? 'V 3인칭으로' : 'V 1인칭으로';
-      if (padIcon) padIcon.textContent = game.viewMode === 'fp' ? '🕵️' : '🔍';
-      document.getElementById('fp-hud').classList.toggle('hidden', game.viewMode !== 'fp');
+    function toggleCameraMode() {
+      isFirstPerson = !isFirstPerson;
+      document.getElementById('btn-toggle-view').textContent = isFirstPerson ? '👁️ 1인칭 (V)' : '👁️ 3인칭 (V)';
+      document.getElementById('fpv-vignette').classList.toggle('hidden', !isFirstPerson);
+      document.getElementById('crosshair').classList.toggle('hidden', !isFirstPerson);
     }
 
-    /* ============================================================
-     *  GAME START / QUIZ / FINISH
-     * ============================================================ */
-    function startGame(mode, hall, opponents = []) {
-      stopGameLoops();
-      game = {
-        mode, hall, viewMode: 'tp', score: 0, correctCount: 0, wrongCount: 0,
-        solvedIndices: new Set(), timeLeft: 120, timerId: null, aiTimerId: null,
-        opponents, activeQuizIndex: null, answeredCurrent: false
-      };
-      keys = { f: false, b: false, l: false, r: false };
-      turnKeys = { l: false, r: false };
+    // ====== UI 흐름 ======
+    function enterGame() {
+      const val = document.getElementById('input-nickname').value.trim();
+      if (!val) return alert('탐정 이름을 입력해 주세요!');
+      playerName = val;
+      localStorage.setItem('nmk_name', playerName);
+      document.getElementById('ui-player-name').textContent = playerName;
+      document.getElementById('ui-wins').textContent = wins;
+      document.getElementById('screen-login').classList.add('hidden');
+      document.getElementById('top-bar').classList.remove('hidden');
+      document.getElementById('screen-lobby').classList.remove('hidden');
+      renderHallCards();
+      renderRoomSelect();
+      renderRooms();
+    }
 
-      document.getElementById('hud-hall-badge').textContent = HALLS[hall].name;
-      document.getElementById('hud-progress').textContent = `조사 0 / ${QUESTIONS[hall].length}`;
-      document.getElementById('hud-score').textContent = '0';
-      document.getElementById('hud-timer').textContent = `${game.timeLeft}초`;
-      document.getElementById('view-label').textContent = '3인칭 (V)';
-      document.getElementById('view-icon').textContent = '🕵️';
-      document.getElementById('fp-hud').classList.add('hidden');
-      document.getElementById('quiz-modal').classList.add('hidden');
-
-      const liveBar = document.getElementById('battle-live-bar');
-      if (mode === 'battle') {
-        liveBar.classList.remove('hidden');
-        renderBattleLiveScores();
-        game.aiTimerId = setInterval(() => {
-          game.opponents.forEach(op => { if (Math.random() < 0.45) op.score = Math.max(0, op.score + (Math.random() < 0.8 ? 100 : -20)); });
-          renderBattleLiveScores();
-        }, 4500);
+    function switchMode(mode) {
+      const soloBtn = document.getElementById('tab-solo');
+      const battleBtn = document.getElementById('tab-battle');
+      if (mode === 'solo') {
+        soloBtn.className = 'px-5 py-2.5 rounded-xl font-bold bg-amber-500 text-slate-950';
+        battleBtn.className = 'px-5 py-2.5 rounded-xl font-bold bg-slate-800 text-slate-300 border border-slate-600';
+        document.getElementById('panel-solo').classList.remove('hidden');
+        document.getElementById('panel-battle').classList.add('hidden');
       } else {
-        liveBar.classList.add('hidden');
+        battleBtn.className = 'px-5 py-2.5 rounded-xl font-bold bg-amber-500 text-slate-950';
+        soloBtn.className = 'px-5 py-2.5 rounded-xl font-bold bg-slate-800 text-slate-300 border border-slate-600';
+        document.getElementById('panel-solo').classList.add('hidden');
+        document.getElementById('panel-battle').classList.remove('hidden');
+        renderRooms();
       }
-
-      game.timerId = setInterval(() => {
-        game.timeLeft--;
-        document.getElementById('hud-timer').textContent = `${game.timeLeft}초`;
-        if (game.timeLeft <= 0) finishGame();
-      }, 1000);
-
-      showScreen('screen-game');
-      initThreeScene(hall);
     }
 
-    function stopGameLoops() {
-      if (animId) cancelAnimationFrame(animId);
-      if (game.timerId) clearInterval(game.timerId);
-      if (game.aiTimerId) clearInterval(game.aiTimerId);
-      animId = null; game.timerId = null; game.aiTimerId = null;
-      window.removeEventListener('resize', handleResize);
-    }
-
-    function confirmExitGame() {
-      goToLobby();
-    }
-
-    function renderBattleLiveScores() {
-      const all = [{ name: state.playerName, score: game.score, isMe: true }, ...game.opponents.map(o => ({ ...o, isMe: false }))];
-      all.sort((a, b) => b.score - a.score);
-      document.getElementById('battle-live-scores').innerHTML = all.map((p, i) => `
-        <span class="px-2 py-0.5 rounded-full border ${p.isMe ? 'bg-amber-500/20 border-amber-400/50 text-amber-200 font-bold' : 'bg-slate-900 border-slate-700 text-slate-300'}">${i + 1}위 ${escapeHtml(p.name)} (${p.score})</span>
+    function renderHallCards() {
+      const el = document.getElementById('hall-cards');
+      el.innerHTML = Object.entries(HALLS).map(([key, h]) => `
+        <button onclick="startSoloHall('${key}')" class="glass rounded-2xl p-4 text-left hover:border-amber-400 transition">
+          <div class="text-lg font-extrabold text-amber-400 mb-1">${h.name}</div>
+          <div class="text-xs text-slate-300 mb-3">${h.desc}</div>
+          <div class="text-xs font-bold text-emerald-400">최고 기록: ${bestScores[key] || 0}점</div>
+        </button>
       `).join('');
     }
 
-    function openNearestQuiz() {
-      if (nearestArtifactIdx !== null) openQuizModal(nearestArtifactIdx);
+    function renderRoomSelect() {
+      document.getElementById('new-room-hall').innerHTML = Object.entries(HALLS)
+        .map(([k, h]) => `<option value="${k}">${h.name}</option>`).join('');
     }
 
-    function openQuizModal(idx) {
-      const q = QUESTIONS[game.hall][idx];
-      if (!q || game.solvedIndices.has(idx)) return;
-      game.activeQuizIndex = idx;
-      game.answeredCurrent = false;
-      keys = { f: false, b: false, l: false, r: false };
-
-      document.getElementById('quiz-svg-box').innerHTML = makeArtifactSvg(q.emoji, HALLS[game.hall].color);
-      document.getElementById('q-artifact-name').textContent = q.artifactName;
-      document.getElementById('q-type-badge').textContent = q.type === 'mcq' ? '객관식' : q.type === 'ox' ? 'O / X' : '주관식';
-      document.getElementById('q-text').textContent = q.question;
-      document.getElementById('feedback-box').classList.add('hidden');
-
-      const area = document.getElementById('answer-area');
-      if (q.type === 'mcq') {
-        area.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${q.options.map(opt => `
-          <button onclick="submitQuizAnswer('${escapeAttr(opt)}')" class="px-4 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-amber-400/60 text-left text-sm font-medium text-slate-100 transition">${escapeHtml(opt)}</button>
-        `).join('')}</div>`;
-      } else if (q.type === 'ox') {
-        area.innerHTML = `<div class="grid grid-cols-2 gap-3">
-          <button onclick="submitQuizAnswer('O')" class="py-5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border-2 border-emerald-400/50 text-emerald-300 font-black text-3xl">O</button>
-          <button onclick="submitQuizAnswer('X')" class="py-5 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border-2 border-rose-400/50 text-rose-300 font-black text-3xl">X</button>
-        </div>`;
-      } else {
-        area.innerHTML = `<form onsubmit="event.preventDefault(); const v=document.getElementById('subj-input').value.trim(); if(v) submitQuizAnswer(v);" class="flex flex-col sm:flex-row gap-2.5">
-          <input id="subj-input" type="text" placeholder="${escapeAttr(q.placeholder)}" class="flex-1 px-4 py-3 rounded-2xl bg-slate-900 border border-slate-700 focus:border-amber-400 outline-none text-slate-100 text-sm" autocomplete="off"/>
-          <button type="submit" class="gold-btn px-5 py-3 rounded-2xl text-sm">제출</button>
-        </form>`;
-        setTimeout(() => { const inp = document.getElementById('subj-input'); if (inp) inp.focus(); }, 60);
-      }
-
-      document.getElementById('quiz-modal').classList.remove('hidden');
-    }
-
-    function closeQuizModal() {
-      document.getElementById('quiz-modal').classList.add('hidden');
-    }
-
-    function submitQuizAnswer(val) {
-      if (game.answeredCurrent) return;
-      game.answeredCurrent = true;
-      const q = QUESTIONS[game.hall][game.activeQuizIndex];
-      const ok = q.type === 'subjective'
-        ? q.accept.some(a => a.replace(/\s+/g, '').toLowerCase() === val.replace(/\s+/g, '').toLowerCase())
-        : val === q.answer;
-
-      game.solvedIndices.add(game.activeQuizIndex);
-      const box = document.getElementById('feedback-box');
-      const title = document.getElementById('feedback-title');
-      const pts = document.getElementById('feedback-points');
-
-      if (ok) {
-        game.correctCount++; game.score += 100;
-        box.className = 'rounded-2xl p-4 border text-sm fade-in bg-emerald-500/10 border-emerald-400/40';
-        title.className = 'font-bold text-emerald-300';
-        title.textContent = '정답입니다!';
-        pts.className = 'font-mono font-bold text-sm text-emerald-300';
-        pts.textContent = '+100점';
-      } else {
-        game.wrongCount++; game.score = Math.max(0, game.score - 30);
-        box.className = 'rounded-2xl p-4 border text-sm fade-in bg-rose-500/10 border-rose-400/40';
-        title.className = 'font-bold text-rose-300';
-        title.textContent = `오답! 정답은 "${q.type === 'subjective' ? q.accept[0] : q.answer}"`;
-        pts.className = 'font-mono font-bold text-sm text-rose-300';
-        pts.textContent = '-30점';
-      }
-      document.getElementById('feedback-explanation').textContent = q.explanation;
-      document.getElementById('hud-score').textContent = game.score;
-      document.getElementById('hud-progress').textContent = `조사 ${game.solvedIndices.size} / ${QUESTIONS[game.hall].length}`;
-      box.classList.remove('hidden');
-      if (game.mode === 'battle') renderBattleLiveScores();
-    }
-
-    function afterQuizContinue() {
-      closeQuizModal();
-      if (game.solvedIndices.size >= QUESTIONS[game.hall].length) finishGame();
-    }
-
-    function finishGame() {
-      stopGameLoops();
-      const base = game.correctCount * 100;
-      const bonus = Math.max(0, game.timeLeft) * 2;
-      const penalty = game.wrongCount * 30;
-      const total = Math.max(0, base + bonus - penalty);
-
-      document.getElementById('res-correct').textContent = `${game.correctCount}개`;
-      document.getElementById('res-wrong').textContent = `${game.wrongCount}개`;
-      document.getElementById('res-time').textContent = `${Math.max(0, game.timeLeft)}초`;
-      document.getElementById('res-total').textContent = `${total}점`;
-      document.getElementById('calc-base').textContent = base;
-      document.getElementById('calc-bonus').textContent = bonus;
-      document.getElementById('calc-penalty').textContent = penalty;
-      document.getElementById('calc-final').textContent = `${total}점`;
-
-      const badge = document.getElementById('result-badge-wrap');
-      const rankWrap = document.getElementById('result-battle-ranking');
-
-      if (game.mode === 'solo') {
-        rankWrap.classList.add('hidden');
-        const prev = state.bestScores[game.hall] || 0;
-        if (total > prev) {
-          state.bestScores[game.hall] = total;
-          saveStorage();
-          badge.innerHTML = `<span class="inline-block px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400 text-amber-200 font-bold text-sm">🎉 신기록 달성! (${prev} → ${total}점)</span>`;
-        } else {
-          badge.innerHTML = `<span class="inline-block px-4 py-1.5 rounded-full bg-slate-800 border border-slate-600 text-slate-300 text-xs font-semibold">현재 관 최고 기록: ${prev}점</span>`;
-        }
-        document.getElementById('result-title').textContent = `${HALLS[game.hall].name} 3D 수사 완료!`;
-        document.getElementById('result-subtitle').textContent = '남은 시간과 정답률을 반영한 최종 점수입니다.';
-      } else {
-        rankWrap.classList.remove('hidden');
-        const standings = [
-          { name: state.playerName, score: total, isMe: true },
-          ...game.opponents.map(o => ({ name: o.name, score: o.score + Math.floor(Math.random() * 80), isMe: false }))
-        ].sort((a, b) => b.score - a.score);
-        if (standings[0].isMe) {
-          state.wins += 1; saveStorage();
-          badge.innerHTML = `<span class="inline-block px-4 py-1.5 rounded-full bg-amber-500/25 border border-amber-400 text-amber-200 font-bold text-sm">🏆 최종 우승! 승리 횟수 +1 누적</span>`;
-          document.getElementById('result-title').textContent = '대결 승리!';
-        } else {
-          badge.innerHTML = `<span class="inline-block px-4 py-1.5 rounded-full bg-slate-800 border border-slate-600 text-slate-300 text-xs font-semibold">1위: ${escapeHtml(standings[0].name)}</span>`;
-          document.getElementById('result-title').textContent = '아쉬운 패배!';
-        }
-        document.getElementById('result-ranking-list').innerHTML = standings.map((p, i) => `
-          <div class="rounded-2xl px-4 py-3 flex items-center justify-between border ${p.isMe ? 'bg-amber-500/15 border-amber-400/50' : 'bg-slate-900 border-slate-700'}">
-            <span class="font-bold text-sm">${i + 1}위 · ${escapeHtml(p.name)}</span>
-            <span class="font-mono font-bold text-amber-300">${p.score}점</span>
-          </div>
-        `).join('');
-      }
-      showScreen('screen-result');
-    }
-
-    function retryGame() {
-      startGame(game.mode, game.hall, game.opponents.map(o => ({ name: o.name, score: 0 })));
-    }
-
-    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
-    function escapeAttr(s) { return String(s).replace(/'/g, "\\'").replace(/"/g, '&quot;'); }
-
-    loadStorage();
-  </script>
-</body>
-</html>
-```
+    function renderRooms() {
+      const el = document.getElementById('room-list');
+      el.innerHTML = rooms.map(
+0
